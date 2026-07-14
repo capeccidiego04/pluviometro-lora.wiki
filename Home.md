@@ -77,13 +77,15 @@ Altre configurazioni relative all'End Device comprendono:
 * LoRaWAN Version: `LoRaWAN Specification 1.0.2`
 * Regional Parameters Version: `RP001 Regional Parameters 1.0.2`
 
+È necessario inviare un messaggio in `downlink` per configurare la hummbox, poi scrivi come lo invii mi raccomando
+
 Così facendo ogni pacchetto inviato dalla HummBox verrà visualizzato sul portale TTN sotto forma di file JSON.
 
 Riceveremo diversi tipi di pacchetti di diverse lunghezze, nello specifico il payload del pacchetto contenente i dati della misurazione è composto da 5 byte:
 
-| Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 |
-| :--- | :--- | :--- | :--- | :--- |
-| Tipo di pacchetto | Contatore (LSB) | Contatore (MSB) | Temperatura? | Batteria (%) |
+| Byte 0 | Byte 1 | Byte 2 | Byte 3 |
+| :--- | :--- | :--- | :--- |
+| Tipo di pacchetto | Contatore (LSB) | Contatore (MSB) | Batteria (%) |
 
 I pacchetti che contengono dati da salvare nel Database hanno il valore del Byte 0 pari a `0x10`
 
