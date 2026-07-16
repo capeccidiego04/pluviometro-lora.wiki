@@ -13,6 +13,7 @@ Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevam
 | :--- | :--- | :--- |
 | **Sensore** | Davis Instruments | Rilevazione millimetrica delle precipitazioni |
 | **Nodo LoRa** | HummBox GreenCityZen | Trasmissione dati a lungo raggio |
+| **Gateway LoRa** | Ezurio | Ricezione pacchetti e invio al TTN |
 | **Network Server** | The Things Network (TTN) | Decodifica dei pacchetti e instradamento |
 | **Cloud Gateway** | AWS API Gateway | Endpoint per integrazione del WebHook |
 | **Calcolo** | AWS Lambda | Elaborazione dei dati |
@@ -20,8 +21,32 @@ Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevam
 
 ## Specifiche tecniche dei componenti
 ### Sensore Pluviometrico
+Il sensore utilizzato è un **Rain Collector 6466M** della **Davis Instruments**.
+
+Presenta un cucchiaio basculante (tipping spoon) che si rovescia dopo aver accumulato abbastanza acqua, sotto il cucchiaio è presente un piccolo magnete permanente.
+
+La lettera M nel nome sta ad indicare che è calibrato per unità metriche, il cucchiaio si rovescia ogni 0.2mm d'acqua, il **Rain Collector 6466** è invece calibrato per le unità imperiali, il cucchiaio si rovescia dopo 0.01 pollici, cioè 0.254mm
+
+Ogni volta che il cucchiaio viene rovesciato il magnete si avvicina molto a due lamelle metalliche contenute nel **Reed Switch**.
+
+Le due lamelle solitamente non si toccano, simulando un circuito aperto, ma la forza del magnete le mette brevemente in contatto, chiudendo così il circuito.
+
+Viene utilizzato un Reed Switch per contare le volte che il cucchiaio si svuota in quanto le componenti meccaniche sono completamente separate da quelle elettriche, permettendo un isolamento dei contatti dall'umidità che potrebbe causare ruggine.
+
+I dati vengono trasmessi attraverso un cavo lungo 12 metri con connettore M12, per garantire resistenza alla pioggia e alla polvere.
 
 ### HummBox
+È stata utilizzata una **HummBox Pulse** della **GreenCytyZen**
+
+La HummBox è un'unità di ricezione e trasmissione di dati basandosi su un protocollo LoRaWAN.
+
+Presenta due porte M12 e un ingresso per l'antenna di trasmissione.
+
+Viene alimentato da una batteria interna, con una durata garantita che va dai 5 ai 10 anni, dipendentemente dal numero di trasmissioni giornaliere e la distanza dal Gateway
+
+### Gateway LoRa
+
+Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**
 
 ## Flusso dei dati
 ```mermaid
@@ -34,7 +59,7 @@ sequenceDiagram
   participant DB as DynamoDB
 
   Note over S, H: Livello Fisico
-    S->>H: Impulso elettrico (0.254mm)
+    S->>H: Impulso elettrico (0.2mm)
     H->>H: Aggregazione dati
 
   Note over H, T: Livello Network
@@ -77,19 +102,40 @@ Altre configurazioni relative all'End Device comprendono:
 * LoRaWAN Version: `LoRaWAN Specification 1.0.2`
 * Regional Parameters Version: `RP001 Regional Parameters 1.0.2`
 
-È necessario inviare un messaggio in `downlink` per configurare la hummbox, poi scrivi come lo invii mi raccomando
+È necessario inviare un messaggio in **downlink** per configurare la hummbox.
+
+Il possibile messaggio da inviare in downlink ha la seguente struttura:
+
+| Byte 0 | Byte 1 | Byte 2 | Byte 3 | Byte 4 | Byte 5 | Byte 6 | Byte 7 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Message Code | Data | Data | Data | Collected Frequency | Power Management Value | Device Role | Sensor Set Index |
+
+**Message Code**: Codice che identifica il tipo di messaggio inviato in downlink, per un messaggio di configurazione prende valore `0x00`.
+**Data**: Parametri che vengono passati alla hummbox durante la configurazione, non rilevanti in questo caso.
+**Collected Frequency**: Frequenza con cui avvengono le misurazioni, per impostarla come due volte al giorno si assegna `0x02`
+**Power Management Value**: Potenza con cui avvengono gli invii dei pacchetti, il massimo è 14, cioè `0x0E`.
+**Device Role**: Ruolo che svolge il dispositivo, utile impostarlo per situazioni con più end device.
+**Sensor Set Index**: Parametro che caratterizza il tipo di pacchetto che la hummbox invia al TTN, il valore che viene assegnato è `0x37`
+
+Il pacchetto inviato è quindi `00 01 01 00 02 0E 00 37`
 
 Così facendo ogni pacchetto inviato dalla HummBox verrà visualizzato sul portale TTN sotto forma di file JSON.
 
-Riceveremo diversi tipi di pacchetti di diverse lunghezze, nello specifico il payload del pacchetto contenente i dati della misurazione è composto da 5 byte:
+Riceveremo diversi tipi di pacchetti di diverse lunghezze, nello specifico il payload del pacchetto contenente i dati della misurazione è composto da 4 byte:
 
 | Byte 0 | Byte 1 | Byte 2 | Byte 3 |
 | :--- | :--- | :--- | :--- |
-| Tipo di pacchetto | Contatore (LSB) | Contatore (MSB) | Batteria (%) |
+| Tipo di pacchetto | Pioggia LSB (0.1 mm) | Pioggia MSB (0.1 mm) | Batteria (%) |
 
-I pacchetti che contengono dati da salvare nel Database hanno il valore del Byte 0 pari a `0x10`
+I pacchetti che contengono dati da salvare nel Database hanno il valore del Byte 0 pari a `0x10`.
+
+Sono anche visualizzati i pacchetti con il valore del Byte 0 pari a `0x12`, questi corrispondono ad una misura manuale.
 
 Nella sezione Payload Formatter di TTN è possibile scrivere il codice per interpretare il pacchetto appena viene ricevuto, il risultato di questa lettura viene collocato in un file JSON.
+
+Questa configurazione applica una conversione di default, il valore immagazzinato di pioggia è dato da `numero_impulsi * 2`, misurato in 0.1mm.
+
+Il contatore si resetta dopo ogni invio, vedremo in seguito come interpretare i dati.
 
 Il linguaggio scelto per la scrittura del Payload Formatter è il JavaScript.
 
@@ -164,8 +210,8 @@ Potrebbe verificarsi un calo di tensione tale che la HummBox si resetti, perdend
 
 Una possibile conseguenza è la presenza di errori nella misura, in quanto il dato immagazzinato viene perso in seguito ad un reset del dispositivo.
 
-Una soluzione sarebbe quella di configurare ed utilizzare un proprio Gateway, garantendo una maggiore stabilità del segnale e un minor consumo di batteria.
+La soluzione applicata è stata quella di configurare ed utilizzare un proprio Gateway LoRa, garantendo migliore stabilità del segnale e un minor consumo di batteria
 
 ## Risultati
-FIDATI
+
 
