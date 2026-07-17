@@ -46,7 +46,11 @@ Viene alimentato da una batteria interna, con una durata garantita che va dai 5 
 
 ### Gateway LoRa
 
-Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**
+Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**.
+
+È un gateway progettato per garantire scalabilità, sicurezza e facilità di integrazione in sistemi IoT.
+
+Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN.
 
 ## Flusso dei dati
 ```mermaid
@@ -54,27 +58,32 @@ sequenceDiagram
   autonumber
   participant S as Sensore Pluviometrico
   participant H as HummBox
+  participant G as Gateway
   participant T as The Things Network
   participant AWS as AWS (API/Lambda)
   participant DB as DynamoDB
 
   Note over S, H: Livello Fisico
-    S->>H: Impulso elettrico (0.2mm)
-    H->>H: Aggregazione dati
+  S->>H: Impulso elettrico (0.2mm)
+  H->>H: Aggregazione dati
 
-  Note over H, T: Livello Network
-    H->>+T: Uplink LoRaWAN (RF)
+  Note over H, G: Livello DataLink
+  H->>G: Uplink LoRaWAN (RF)
+
+  Note over G, T: Livello Network
+  G->>T: Instradamento
     
   Note over T, AWS: Cloud Ingestion
-  T->>-AWS: Webhook JSON (HTTPS)
+  T->>AWS: Webhook JSON (HTTPS)
 
   activate AWS
-  AWS->>AWS: Decoding & Parsing
-  AWS->>+DB: Inserimento dati
-  DB-->>-AWS: 200 OK
+  Note over AWS: Decoding & Parsing
+  AWS->>DB: Inserimento dati
+  
+  activate DB
+  DB-->>AWS: 200 OK
+  deactivate DB
   deactivate AWS
-
-  Note right of DB: Dato pronto per Dashboard
 ```
 ## Architettura del sistema
 ### Livello Fisico
