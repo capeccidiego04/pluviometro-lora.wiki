@@ -1,5 +1,5 @@
 # Pluviometro-LoRa
-> Architettura di un sistema di monitoraggio pluviometrico IoT su protocollo LoRaWan e Architettura Serverless AWS
+> Creazione di un sistema di monitoraggio pluviometrico IoT su protocollo LoRaWan e Architettura Serverless AWS
 
 1) Introduzione
 2) Architettura del sistema
