@@ -11,9 +11,9 @@ Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevam
 
 | Componente | Tecnologia/Modello | Ruolo |
 | :--- | :--- | :--- |
-| **Sensore** | Davis Instruments | Rilevazione millimetrica delle precipitazioni |
-| **Nodo LoRa** | HummBox GreenCityZen | Trasmissione dati a lungo raggio |
-| **Gateway LoRa** | Ezurio | Ricezione pacchetti e invio al TTN |
+| **Sensore** | Rain Collector 6466M | Rilevazione millimetrica delle precipitazioni |
+| **Nodo LoRa** | HummBox Pulse | Trasmissione dati a lungo raggio |
+| **Gateway LoRa** | Laird RG1XX | Ricezione pacchetti e invio al TTN |
 | **Network Server** | The Things Network (TTN) | Decodifica dei pacchetti e instradamento |
 | **Cloud Gateway** | AWS API Gateway | Endpoint per integrazione del WebHook |
 | **Calcolo** | AWS Lambda | Elaborazione dei dati |
@@ -119,12 +119,12 @@ Il possibile messaggio da inviare in downlink ha la seguente struttura:
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Message Code | Data | Data | Data | Collected Frequency | Power Management Value | Device Role | Sensor Set Index |
 
-**Message Code**: Codice che identifica il tipo di messaggio inviato in downlink, per un messaggio di configurazione prende valore `0x00`.
-**Data**: Parametri che vengono passati alla hummbox durante la configurazione, non rilevanti in questo caso.
-**Collected Frequency**: Frequenza con cui avvengono le misurazioni, per impostarla come due volte al giorno si assegna `0x02`
-**Power Management Value**: Potenza con cui avvengono gli invii dei pacchetti, il massimo è 14, cioè `0x0E`.
-**Device Role**: Ruolo che svolge il dispositivo, utile impostarlo per situazioni con più end device.
-**Sensor Set Index**: Parametro che caratterizza il tipo di pacchetto che la hummbox invia al TTN, il valore che viene assegnato è `0x37`
+* **Message Code**: Codice che identifica il tipo di messaggio inviato in downlink, per un messaggio di configurazione prende valore `0x00`.
+* **Data**: Parametri che vengono passati alla hummbox durante la configurazione, non rilevanti in questo caso.
+* **Collected Frequency**: Frequenza con cui avvengono le misurazioni, per impostarla come due volte al giorno si assegna `0x02`
+* **Power Management Value**: Potenza con cui avvengono gli invii dei pacchetti, il massimo è 14, cioè `0x0E`.
+* **Device Role**: Ruolo che svolge il dispositivo, utile impostarlo per situazioni con più end device.
+* **Sensor Set Index**: Parametro che caratterizza il tipo di pacchetto che la hummbox invia al TTN, il valore che viene assegnato è `0x37`
 
 Il pacchetto inviato è quindi `00 01 01 00 02 0E 00 37`
 
@@ -148,6 +148,41 @@ Il contatore si resetta dopo ogni invio, vedremo in seguito come interpretare i 
 
 Il linguaggio scelto per la scrittura del Payload Formatter è il JavaScript.
 
+```javascript
+// decodeUplink è la funzione preimpostata da TTN del payload formatter, il parametro input contiene i dati che vogliamo
+function decodeUplink(input) {
+  // salvo i dati in una variabile
+  var bytes = input.bytes;
+  
+  //controllo per filtrare pacchetti di servizio
+  if(bytes[0]!==0x10 && bytes[0]!=0x12){
+    return { 
+      data: { 
+        key: "humm_diag", 
+        type: "service_message", 
+        header: bytes[0] 
+      } 
+    };
+  }
+  
+  // calcolo del valore della pioggia misurata, applicando un bitshift al MSB
+  var rain_misurata = bytes[1] | (bytes[2] << 8);
+  
+  // rain_misurata ha unità di misura [deci mm], voglio il valore in [mm]
+  var rain_total = rain_misurata/10;
+
+  // il payload formatter ritorna una struttura dati che sarà inoltrata tramite WebHook ad AWS
+  return {
+    data: {
+      key: "humm",
+      status: bytes[0],
+      rain_mm: rain_total.toFixed(2), // arrotondamento a due cifre decimali
+      battery_hex: bytes[3]
+    }
+  };
+}
+```
+
 ### AWS API Gateway
 È un servizio PaaS (Platform as a Service) che consente la creazione, protezione e gestione di interfacce di programmazione verso endpoint backend diversificati.
 Per questa appicazione è stato scelto il paradigma HTTP APIs, il flusso dei dati è il seguente:
@@ -163,6 +198,83 @@ Per questa appicazione è stato scelto il paradigma HTTP APIs, il flusso dei dat
 È un servizio di calcolo Serverless, permette di eseguire del codice in seguito ad una chiamata, senza la necessità di dover gestire l'infrastruttura fisica di un server.
 
 Il linguaggio di programmazione scelto è Python 3.14
+
+```python
+# import delle librerie necessarie
+import json
+import boto3
+from boto3.dynamodb.conditions import Key
+from datetime import datetime
+
+# 
+dynamodb = boto3.resource('dynamodb')
+table = dynamodb.Table('LettorePluviometro')
+
+# definizione della funzione lambda_handler, standard di AWS Lambda
+def lambda_handler(event, context):
+    try:
+        # le informazioni che ci servono sono contenute nella parte del json chiamata 'body'
+        body = json.loads(event['body'])
+
+        # estraggo il payload inoltrato da TTN dal body
+        uplink_message = body.get('uplink_message', {})
+        decoded = uplink_message.get('decoded_payload')
+
+        # ulteriore controllo per pacchetti
+        if not decoded or decoded.get('key') != 'humm' or (decoded.get('status') != 16 and decoded.get('status') != 18):
+            print("Pacchetto scartato: Messaggio tecnico o chiave errata.")
+            return {
+                'statusCode': 200, # Rispondiamo 200 per non far riprovare TTN
+                'body': json.dumps('Messaggio non applicativo ignorato')
+            }
+
+        # estraggo informazioni dal payload
+        device_id = body['end_device_ids']['device_id']
+        timestamp = body['received_at']
+
+        rain_total = float(decoded.get('rain_mm') or 0)
+
+        battery_hex = str(decoded.get('battery_hex') or 0)
+
+        # interrogo il database per l'ultimo record salvato
+        response = table.query(
+            KeyConditionExpression=Key('dev_id').eq(device_id),
+            ScanIndexForward=False,
+            Limit=1
+        )
+
+        items = response.get('Items', [])
+
+        # calcolo nuovo valore totale di pioggia
+        if items:
+            rain_total_vecchio = float(items[0]['rain_total'])
+            rain_new = rain_total_vecchio + rain_total
+        else:
+            rain_new = rain_total
+    
+        # inserisco nel DB le informazioni
+        table.put_item(
+                Item={
+                    'dev_id': device_id,
+                    'timestamp': timestamp,
+                    'rain_total': str(round(rain_new, 2)),
+                    'rain_delta': str(round(rain_total, 2)),
+                    'battery_hex': str(battery_hex),
+                    'processed_at': str(datetime.now())
+                }
+            )
+        return {
+            # Successo
+            'statusCode': 200,
+            'body': json.dumps('Dato salvato con successo!')
+        }
+    except Exception as e:
+        return {
+            # Errore, statusCode 500 indica di non riprovare
+            'statusCode': 500,
+            'body': json.dumps(f"Errore interno: {str(e)}")
+        }
+```
 
 ### DynamoDB
 È un servizio di storage NoSQL completamente gestito, interrogabile e facilmente scalabile.
