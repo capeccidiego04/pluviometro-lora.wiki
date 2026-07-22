@@ -50,7 +50,17 @@ Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**.
 
 È un gateway progettato per garantire scalabilità, sicurezza e facilità di integrazione in sistemi IoT.
 
-Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN.
+Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN, viene infatti collegato ad un Routor mediante **Ethernet** (Modalità utilizzata nel progetto) o mediante **WiFi**, in quanto il gateway dispone di un modulo WiFi integrato.
+
+Per configurarlo è necessario impostare un **Packet Forwarder**, l'interfaccia ci fornisce:
+| **Nome** | **Uso** |
+| :--- | :--- |
+| Semtech | Instradamento UDP |
+| Loriot | Per infrastrutture Loriot |
+| TTN | Veniva utilizzato per il TTN, ora è deprecato |
+| MQTT | Per infrastrutture MQTT |
+
+Per la sua configurazione si accede al portale `https://rg1xx??????.local`, al posto dei punti interrogativi vanno inseriti gli ultimi 6 caratteri del MAC Address del gateway.
 
 ## Flusso dei dati
 ```mermaid
@@ -335,4 +345,4 @@ La soluzione applicata è stata quella di configurare ed utilizzare un proprio G
 
 ## Risultati
 
-
+La coerenza dei dati è sicuramente migliorata, insieme all'uso della batteria e all'efficienza generale.
