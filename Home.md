@@ -1,10 +1,13 @@
 # Pluviometro-LoRa
 > Creazione di un sistema di monitoraggio pluviometrico IoT su protocollo LoRaWan e Architettura Serverless AWS
 
-1) Introduzione
-2) Architettura del sistema
-3) Sfide tecniche
-4) Risultati?
+1. Introduzione
+2. Specifiche tecniche dei componenti
+3. Flusso dei dati
+4. Architettura del sistema
+5. Sfide Tecniche
+6. Conclusioni
+
 
 ## Introduzione
 Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevamento fisico delle precipitazioni alla persistenza dei dati elaborati
@@ -52,7 +55,9 @@ Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**.
 
 Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN, viene infatti collegato ad un Routor mediante **Ethernet** (Modalità utilizzata nel progetto) o mediante **WiFi**, in quanto il gateway dispone di un modulo WiFi integrato.
 
-Per configurarlo è necessario impostare un **Packet Forwarder**, l'interfaccia ci fornisce:
+Per la sua configurazione si accede al portale `https://rg1xx??????.local`, al posto dei punti interrogativi vanno inseriti gli ultimi 6 caratteri del MAC Address del gateway.
+
+Continuando è necessario impostare un **Packet Forwarder**, l'interfaccia ci fornisce:
 | **Nome** | **Uso** |
 | :--- | :--- |
 | Semtech | Instradamento UDP |
@@ -60,7 +65,7 @@ Per configurarlo è necessario impostare un **Packet Forwarder**, l'interfaccia 
 | TTN | Veniva utilizzato per il TTN, ora è deprecato |
 | MQTT | Per infrastrutture MQTT |
 
-Per la sua configurazione si accede al portale `https://rg1xx??????.local`, al posto dei punti interrogativi vanno inseriti gli ultimi 6 caratteri del MAC Address del gateway.
+Inizialmente il sistema non prevedeva l'uso di un Gateway proprio, ma puntava a sfruttarne uno già presente, visti i problemi riscontrati e che sono discussi in seguito si è deciso di implementarlo nel sistema.
 
 ## Flusso dei dati
 ```mermaid
@@ -101,7 +106,9 @@ Il sensore pluviometrico viene connesso attraverso un connettore M12 alla HummBo
 
 La HummBox presenta un'antenna, usata per trasmettere il dato al primo Gateway disponibile.
 
-Questa infrastruttura si appoggia a Gateway pubblici, il protocollo LoRa, infatti, permette ad un qualunque Gateway di trasmettere in rete i segnali ricevuti da diversi End Device, anche se non appartenenti alla stessa applicazione.
+Inizialmente questa infrastruttura si appoggiava a Gateway pubblici, il protocollo LoRa, infatti, permette ad un qualunque Gateway di trasmettere in rete i segnali ricevuti da diversi End Device, anche se non appartenenti alla stessa applicazione.
+
+Anche implementando un Gateway dedicato, non c'è il bisogno di specificare al protocollo LoRa da qualche Gateway instradare i pacchetti.
 
 ### The Things Network (TTN)
 The Things Network è il portale che si occupa di ricevere, interpretare ed inoltrare i pacchetti.
@@ -343,6 +350,8 @@ Una possibile conseguenza è la presenza di errori nella misura, in quanto il da
 
 La soluzione applicata è stata quella di configurare ed utilizzare un proprio Gateway LoRa, garantendo migliore stabilità del segnale e un minor consumo di batteria
 
-## Risultati
+## Conclusioni
 
-La coerenza dei dati è sicuramente migliorata, insieme all'uso della batteria e all'efficienza generale.
+Implementando all'interno del sistema il Gateway la coerenza dei dati è sicuramente migliorata, insieme all'uso della batteria e all'efficienza generale.
+
+L'ambiente è facilmente scalabile, grazie all'uso di tecnologie come AWS e TTN, che permettono, qualora si volesse espandere il sistema di monitoraggio IoT, di aggiungere e gestire nuovi sensori senza impattare significativamente sulle prestazioni o la complessità gestionale.
