@@ -65,6 +65,8 @@ Continuando è necessario impostare un **Packet Forwarder**, l'interfaccia ci fo
 | TTN | Veniva utilizzato per il TTN, ora è deprecato |
 | MQTT | Per infrastrutture MQTT |
 
+Viene utilizzato il `Semtech`, impostando il Network Server Address a `eu1.cloud.thethings.network` con Port Up e Port Down `1700`
+
 Inizialmente il sistema non prevedeva l'uso di un Gateway proprio, ma puntava a sfruttarne uno già presente, visti i problemi riscontrati e che sono discussi in seguito si è deciso di implementarlo nel sistema.
 
 ## Flusso dei dati
