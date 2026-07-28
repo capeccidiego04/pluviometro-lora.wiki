@@ -16,7 +16,7 @@ Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevam
 | :--- | :--- | :--- |
 | **Sensore** | Rain Collector 6466M | Rilevazione millimetrica delle precipitazioni |
 | **Nodo LoRa** | HummBox Pulse | Trasmissione dati a lungo raggio |
-| **Gateway LoRa** | Laird RG1XX | Ricezione pacchetti e invio al TTN |
+| **Gateway LoRa** | Laird Sentrius RG1XX | Ricezione pacchetti e invio al TTN |
 | **Network Server** | The Things Network (TTN) | Decodifica dei pacchetti e instradamento |
 | **Cloud Gateway** | AWS API Gateway | Endpoint per integrazione del WebHook |
 | **Calcolo** | AWS Lambda | Elaborazione dei dati |
@@ -49,7 +49,7 @@ Viene alimentato da una batteria interna, con una durata garantita che va dai 5 
 
 ### Gateway LoRa
 
-Il gateway utilizzato è il **Laird RG1XX** della **Ezurio**.
+Il gateway utilizzato è il **Sentrius RG1XX** della **Laird**.
 
 È un gateway progettato per garantire scalabilità, sicurezza e facilità di integrazione in sistemi IoT.
 
