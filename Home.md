@@ -14,7 +14,7 @@ Il sistema descrive l'implementazione di una pipeline dati completa, dal rilevam
 
 | Componente | Tecnologia/Modello | Ruolo |
 | :--- | :--- | :--- |
-| **Sensore** | Rain Collector 6466M | Rilevazione millimetrica delle precipitazioni |
+| **Sensore** | Rain Collector 6466M | Rilevazione delle precipitazioni |
 | **Nodo LoRa** | HummBox Pulse | Trasmissione dati a lungo raggio |
 | **Gateway LoRa** | Laird Sentrius RG1XX | Ricezione pacchetti e invio al TTN |
 | **Network Server** | The Things Network (TTN) | Decodifica dei pacchetti e instradamento |
@@ -41,11 +41,11 @@ I dati vengono trasmessi attraverso un cavo lungo 12 metri con connettore M12, p
 ### HummBox
 È stata utilizzata una **HummBox Pulse** della **GreenCytyZen**
 
-La HummBox è un'unità di ricezione e trasmissione di dati basandosi su un protocollo LoRaWAN.
+La HummBox è un'unità di ricezione e trasmissione di dati basata sul protocollo LoRaWAN.
 
 Presenta due porte M12 e un ingresso per l'antenna di trasmissione.
 
-Viene alimentato da una batteria interna, con una durata garantita che va dai 5 ai 10 anni, dipendentemente dal numero di trasmissioni giornaliere e la distanza dal Gateway
+Viene alimentato da una batteria interna, con una durata garantita che va dai 5 ai 10 anni, a seconda dal numero di trasmissioni giornaliere e la distanza dal Gateway
 
 ### Gateway LoRa
 
@@ -53,7 +53,7 @@ Il gateway utilizzato è il **Sentrius RG1XX** della **Laird**.
 
 È un gateway progettato per garantire scalabilità, sicurezza e facilità di integrazione in sistemi IoT.
 
-Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN, viene infatti collegato ad un Routor mediante **Ethernet** (Modalità utilizzata nel progetto) o mediante **WiFi**, in quanto il gateway dispone di un modulo WiFi integrato.
+Il suo compito è instradare i pacchetti che riceve in frequenza verso il TTN, viene infatti collegato ad un Router mediante **Ethernet** (Modalità utilizzata nel progetto) o mediante **WiFi**, in quanto il gateway dispone di un modulo WiFi integrato.
 
 Per la sua configurazione si accede al portale `https://rg1xx??????.local`, al posto dei punti interrogativi vanno inseriti gli ultimi 6 caratteri del MAC Address del gateway.
 
@@ -108,7 +108,7 @@ Il sensore pluviometrico viene connesso attraverso un connettore M12 alla HummBo
 
 La HummBox presenta un'antenna, usata per trasmettere il dato al primo Gateway disponibile.
 
-Inizialmente questa infrastruttura si appoggiava a Gateway pubblici, il protocollo LoRa, infatti, permette ad un qualunque Gateway di trasmettere in rete i segnali ricevuti da diversi End Device, anche se non appartenenti alla stessa applicazione.
+Inizialmente questa infrastruttura si appoggiava a Gateway pubblici. L'architettura LoRaWAN consente a più gateway di ricevere le trasmissioni di uno stesso end device e di inoltrarle al network server, indipendentemente dal gateway specifico che ha ricevuto il pacchetto
 
 Anche implementando un Gateway dedicato, non c'è il bisogno di specificare al protocollo LoRa da qualche Gateway instradare i pacchetti.
 
@@ -204,7 +204,7 @@ function decodeUplink(input) {
 
 ### AWS API Gateway
 È un servizio PaaS (Platform as a Service) che consente la creazione, protezione e gestione di interfacce di programmazione verso endpoint backend diversificati.
-Per questa appicazione è stato scelto il paradigma HTTP APIs, il flusso dei dati è il seguente:
+Per questa applicazione è stato scelto il paradigma HTTP APIs, il flusso dei dati è il seguente:
 | Fase | Descrizione |
 | :--- | :--- |
 | Preparazione dati | TTN genera un payload JSON dopo aver decodificato il payload |
@@ -305,7 +305,7 @@ Vengono impostate:
 ## Sfide Tecniche
 Il maggior problema durante lo sviluppo è stato causato dall'assenza di un Gateway dedicato.
 Facendo affidamento ad un Gateway pubblico è sensibilmente più difficile la ricezione del messaggio da parte del Gateway, ci sono 3 parametri che descrivono la qualità del segnale dopo la trasmissione:
-### Reciver Signal Strength Indicator (RSSI):
+### Received Signal Strength Indicator (RSSI):
 Indica la misura della potenza totale del segnale ricevuto dal Gateway.
 
 Indice dei valori:
@@ -344,9 +344,9 @@ L'aumento del consumo della batteria potrebbe portare ad un reset del dispositiv
 
 Associato a questo evento c'è anche il cambio del `DevAddr`, un identificativo univoco associato dinamicamente al sensore all'interno della rete LoRaWAN che conferma l'ipotesi di un reset.
 
-Avendo riscontrato uno Spreading Factor pari a 12 troviamo che il segnale ha un tempo di volo di circa 1.4s, per tutto questo tempo il chip radio presente nella HummBox richiede il massimo della potenza dalla batteria.
+Avendo riscontrato uno Spreading Factor pari a 12 troviamo che il segnale ha un **airtime** di circa 1.4s, per tutto questo tempo il chip radio presente nella HummBox richiede il massimo della potenza dalla batteria.
 
-Potrebbe verificarsi un calo di tensione tale che la HummBox si resetti, perdendo così tutti i valori salvati in RAM.
+I dati raccolti suggeriscono l'ipotesi di un reset del dispositivo. Tale ipotesi è supportata dal ritorno a zero del parametro f_cnt e dalla variazione del DevAddr. Non è tuttavia possibile attribuire con certezza il reset al consumo energetico senza ulteriori misurazioni sulla tensione di alimentazione.
 
 Una possibile conseguenza è la presenza di errori nella misura, in quanto il dato immagazzinato viene perso in seguito ad un reset del dispositivo.
 
