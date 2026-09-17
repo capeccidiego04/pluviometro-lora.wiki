@@ -39,7 +39,7 @@ Viene utilizzato un Reed Switch per contare le volte che il cucchiaio si svuota 
 I dati vengono trasmessi attraverso un cavo lungo 12 metri con connettore M12, per garantire resistenza alla pioggia e alla polvere.
 
 ### HummBox
-È stata utilizzata una **HummBox Pulse** della **GreenCytyZen**
+È stata utilizzata una **HummBox Pulse** della **GreenCityZen**
 
 La HummBox è un'unità di ricezione e trasmissione di dati basata sul protocollo LoRaWAN.
 
